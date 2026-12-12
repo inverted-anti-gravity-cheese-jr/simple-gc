@@ -1,0 +1,4 @@
+# Build artifacts / binaries
+myapp
+myapp_san
+*.o
