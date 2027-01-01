@@ -39,6 +39,32 @@ Both modes accept the library path as an argument:
 ./myapp /path/to/libsimplegc.so       # visual mode, custom library path
 ```
 
+## Demo game: bullet hell on the GC heap (`demo/`)
+
+`demo/game.c` is a small raylib bullet-hell game that runs entirely on the
+garbage-collected heap: the game state, the entity list, every wall, enemy,
+bullet and blood splat — even the raylib `Texture2D` handle of the sprite
+sheet — are heap objects, all reachable from a single registered root
+(`g_game`). You walk with WSAD, aim with the mouse and hold the left button
+to shoot; three enemy types (patrolling slimes and skeletons, orbiting
+skulls) spawn randomly across a small random map, shoot back with friendly
+fire enabled, and die after a few hits, bursting into blood splatter. The
+player has infinite life. Pressing TAB overlays a half-transparent heap
+visualization — green blocks are objects reachable from the root, red ones
+are garbage waiting for the next GC — together with a heap-usage graph that
+marks every GC run, and G forces a collection on demand. The heap is 20 MB
+(`HEAP_BYTES`) with a 128 KB soft limit (`--gc-limit KB`) that triggers a GC,
+so the grow/reclaim sawtooth stays visible instead of taking hours to fill.
+
+![game view](image_2.png)
+
+![heap visualization, toggled with TAB](image_1.png)
+
+```sh
+make -C demo    # builds demo/game, linked against ../libsimplegc.so
+./demo/game     # WSAD + mouse, TAB = heap viz, G = force GC, ESC = quit
+```
+
 ## Requirements
 
 - A C compiler and make.
