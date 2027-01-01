@@ -1,16 +1,47 @@
 # simple-gc
 
+![screenshot](image.png)
+
 A small learning project: a simple garbage collector in C. Instead of calling `free()` by hand, you register your pointers as **roots** and the collector figures out what is still reachable.
 
 The whole heap is just one buffer (you pick the size in bytes with `HeapInit(...)`), and objects are allocated one after another inside it. `GarbageCollect()` does **mark & sweep**: it marks everything reachable from the roots, throws away the rest, and then **compacts** — slides the surviving objects to the start of the buffer so the free space is one big block again.
 
-The GC and heap (`heap.c`, `gc.c`) are built as a **shared library**, `libsimplegc.so`. `main.c` is a little test that does not link against the implementation directly: it `dlopen()`s the library at runtime (path defaults to `./libsimplegc.so`, override with the first command-line argument) and resolves the API from `heap.h` / `gc.h` with `dlsym()`. The test fills the heap until it's almost full, drops some references, runs the GC, and then successfully allocates the same amount again. `HeapDebugPrint(...)` prints how many objects are in the heap and how much memory they take.
+The GC and heap (`heap.c`, `gc.c`) are built as a **shared library**, `libsimplegc.so`. `main.c` does not link against the implementation directly: it `dlopen()`s the library at runtime (path defaults to `./libsimplegc.so`, override with a command-line argument) and resolves the API from `heap.h` / `gc.h` with `dlsym()`.
 
 ## Build & run
 
 ```sh
 make        # builds ./libsimplegc.so and ./myapp
-./myapp     # runs the test (loads ./libsimplegc.so)
-./myapp /path/to/libsimplegc.so   # load the library from another path
-make check  # same, but with sanitizers enabled
+./myapp     # opens a raylib window with a live heap visualization
+make check  # builds with sanitizers and runs the console test once
 ```
+
+`main.c` has two modes:
+
+- **visual (default)**: opens a raylib window and runs the simulation
+  **forever** — fill the heap (every 3rd object rooted), drop every other
+  root, run the GC, repeat — until you close the window (X button or ESC)
+  or send SIGINT/SIGTERM. The window shows:
+  - the heap buffer as a bar, one block per object, width proportional to
+    size: green = rooted (reachable), yellow = unrooted but marked by the
+    last GC, red = unrooted/unmarked (garbage), dark gray = free space;
+  - a scrolling graph of heap usage over time, with a yellow vertical
+    line at every GC event, so the grow/shrink sawtooth is easy to see;
+  - live stats: phase, object count, used/free bytes, roots, GC runs,
+    bytes reclaimed by the last GC.
+- **console (`--once`)**: runs the original five-phase test once and
+  exits, without opening a window. Used by `make check`.
+
+Both modes accept the library path as an argument:
+
+```sh
+./myapp --once ./libsimplegc_san.so   # console test against another build
+./myapp /path/to/libsimplegc.so       # visual mode, custom library path
+```
+
+## Requirements
+
+- A C compiler and make.
+- **raylib**, expected in `~/.local` (headers in `~/.local/include`,
+  `libraylib.a` in `~/.local/lib`). To install it there, build from
+  source and copy the artifacts manually.
